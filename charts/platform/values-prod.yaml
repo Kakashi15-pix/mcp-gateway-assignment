@@ -1,35 +1,38 @@
 images:
-  gateway: { repository: ghcr.io/example/mcp-gateway, tag: "1.0.0", pullPolicy: IfNotPresent }
-  dashboard: { repository: ghcr.io/example/mcp-dashboard, tag: "1.0.0", pullPolicy: IfNotPresent }
-  woo: { repository: ghcr.io/example/woo-mcp, tag: "1.0.0", pullPolicy: IfNotPresent }
-  filesystem: { repository: ghcr.io/example/filesystem-mcp, tag: "1.0.0", pullPolicy: IfNotPresent }
-  kubernetes: { repository: ghcr.io/example/kubernetes-mcp, tag: "1.0.0", pullPolicy: IfNotPresent }
-  postgres: { repository: postgres, tag: "16.4", pullPolicy: IfNotPresent }
+  gateway:    { repository: <ACCT>.dkr.ecr.ap-south-1.amazonaws.com/mcp-gateway,    tag: "v1", pullPolicy: IfNotPresent }
+  dashboard:  { repository: <ACCT>.dkr.ecr.ap-south-1.amazonaws.com/mcp-dashboard,  tag: "v1", pullPolicy: IfNotPresent }
+  woo:        { repository: <ACCT>.dkr.ecr.ap-south-1.amazonaws.com/woo-mcp,        tag: "v1", pullPolicy: IfNotPresent }
+  filesystem: { repository: <ACCT>.dkr.ecr.ap-south-1.amazonaws.com/filesystem-mcp, tag: "v1", pullPolicy: IfNotPresent }
+  kubernetes: { repository: <ACCT>.dkr.ecr.ap-south-1.amazonaws.com/kubernetes-mcp, tag: "v1", pullPolicy: IfNotPresent }
+  postgres:   { repository: postgres, tag: "16.4", pullPolicy: IfNotPresent }
 
 dashboard:
-  # Cluster DNS Service IP. k3s default is 10.43.0.10, Minikube is 10.96.0.10.
-  # Check with: kubectl get svc kube-dns -n kube-system -o jsonpath='{.spec.clusterIP}'
-  dnsResolver: "10.43.0.10"
+  dnsResolver: "<DNS_IP>"
 
 postgres:
-  existingSecret: platform-postgres
   persistence:
-    size: 20Gi
-    storageClass: fast
+    size: 2Gi
+    storageClass: ""        # cluster default (gp2) via the EBS CSI add-on
 
 gateway:
-  dashboardBaseUrl: https://dashboard.example.invalid
+  dashboardBaseUrl: http://localhost:8080
+  publicHosts: "localhost"
   llm:
+    baseUrl: https://bedrock-runtime.ap-south-1.amazonaws.com/openai/v1
+    model: global.openai.gpt-5.6-luna
     existingSecret: platform-llm
+    keys:
+      apiKey: LLM_API_KEY
 
 woo:
-  publicHost: store.example.invalid
+  publicHost: shop.localhost
+  wordpressIp: "<WORDPRESS_SERVICE_CLUSTER_IP>"
 
 ingress:
-  host: dashboard.example.invalid
+  host: dashboard.localhost
 
 seed:
   image:
-    repository: ghcr.io/example/mcp-gateway
-    tag: "1.0.0"
+    repository: <ACCT>.dkr.ecr.ap-south-1.amazonaws.com/mcp-gateway
+    tag: "v1"
     pullPolicy: IfNotPresent
