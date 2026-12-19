@@ -24,7 +24,7 @@ class DiscoveryError(Exception):
 
 def normalize_mcp_url(url: str) -> str:
     normalized = url.strip()
-    return normalized + "/" if normalized.endswith("/mcp") else normalized
+    return normalized[:-1] if normalized.endswith("/mcp/") else normalized
 
 
 async def discover_upstream_tools(

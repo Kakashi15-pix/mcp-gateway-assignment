@@ -8,8 +8,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 RUN useradd --create-home --uid 10001 appuser && mkdir /data && chown appuser:appuser /data
-COPY requirements-wc.txt .
-RUN pip install --no-cache-dir --requirement requirements-wc.txt
+COPY requirements.txt .
+RUN pip install --no-cache-dir --requirement requirements.txt
 COPY fs-server.py .
 USER appuser
 

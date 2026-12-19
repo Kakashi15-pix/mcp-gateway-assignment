@@ -104,6 +104,8 @@ spec:
               value: {{ .Values.gateway.dashboardBaseUrl | quote }}
             - name: SESSION_TTL_MINUTES
               value: {{ .Values.gateway.sessionTtlMinutes | quote }}
+            - name: REDIS_URL
+              value: redis://{{ include "platform.fullname" . }}-redis:6379/0
             - name: LLM_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -114,6 +116,7 @@ spec:
               value: {{ .Values.gateway.llm.baseUrl | quote }}
             - name: LLM_MODEL
               value: {{ .Values.gateway.llm.model | quote }}
+              
           readinessProbe:
             httpGet: { path: /readyz, port: http }
             initialDelaySeconds: 10

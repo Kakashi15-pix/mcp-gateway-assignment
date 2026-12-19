@@ -1,0 +1,43 @@
+images:
+  gateway:    { repository: 228266398444.dkr.ecr.ap-south-1.amazonaws.com/mcp-gateway,    tag: "v4", pullPolicy: IfNotPresent  }
+  dashboard:  { repository: 228266398444.dkr.ecr.ap-south-1.amazonaws.com/mcp-dashboard,  tag: "v2", pullPolicy: IfNotPresent }
+  woo:        { repository: 228266398444.dkr.ecr.ap-south-1.amazonaws.com/woo-mcp,        tag: "v1", pullPolicy: IfNotPresent }
+  filesystem: { repository: 228266398444.dkr.ecr.ap-south-1.amazonaws.com/filesystem-mcp, tag: "v1", pullPolicy: IfNotPresent }
+  kubernetes: { repository: 228266398444.dkr.ecr.ap-south-1.amazonaws.com/kubernetes-mcp, tag: "v1", pullPolicy: IfNotPresent }
+  postgres:   { repository: postgres, tag: "16.4", pullPolicy: IfNotPresent }
+
+dashboard:
+  dnsResolver: "10.100.0.10"
+  gatewayUpstream: "platform-gateway.store.svc.cluster.local:9000"
+
+postgres:
+  persistence:
+    size: 2Gi
+    storageClass: ""
+
+gateway:
+  dashboardBaseUrl: http://localhost:8080
+  publicHosts: "k8s-store-platform-e13d12df4f-362493051.ap-south-1.elb.amazonaws.com"
+  llm:
+    baseUrl: https://bedrock-mantle.ap-south-1.api.aws/v1
+    model: openai.gpt-oss-120b
+    existingSecret: platform-llm
+    keys:
+      apiKey: LLM_API_KEY
+
+woo:
+  publicHost: shop.localhost
+  wordpressIp: "10.100.122.53"
+
+ingress:
+   enabled: true
+   className: alb
+   host: ""
+
+seed:
+  admin:
+    email: admin@example.com
+  image:
+    repository: 228266398444.dkr.ecr.ap-south-1.amazonaws.com/mcp-gateway
+    tag: "v4"
+    pullPolicy: IfNotPresent

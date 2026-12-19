@@ -1,20 +1,37 @@
 # ratelimit.py
 
+import logging
+import os
 import time
 import uuid
 from threading import Lock
 
+import redis
 from sqlalchemy import and_, or_, select
 
 from db import SessionLocal
 from models import McpTool, RateLimitPolicy
 
+log = logging.getLogger(__name__)
+
+
+def _validate(checks):
+    """Reject invalid policies before any counter is touched."""
+    for key, limit, window in checks:
+        if limit < 1:
+            raise ValueError(f"Rate limit must be >= 1; got {limit}")
+        if window < 1:
+            raise ValueError(
+                f"Window duration must be >= 1 second; got {window}"
+            )
+
 
 class InMemoryLimiter:
     """Thread-safe fixed-window rate limiter.
 
-    Counters are stored in memory. Replace this implementation with Redis
-    later if multiple gateway replicas need to share rate-limit counters.
+    Counters are stored in process memory, so each gateway replica keeps its
+    own counts. Used when REDIS_URL is unset, and as the fallback when Redis
+    is unreachable.
     """
 
     def __init__(self):
@@ -38,13 +55,7 @@ class InMemoryLimiter:
         checks = list(checks)
 
         # Validate every policy before modifying counters.
-        for key, limit, window in checks:
-            if limit < 1:
-                raise ValueError(f"Rate limit must be >= 1; got {limit}")
-            if window < 1:
-                raise ValueError(
-                    f"Window duration must be >= 1 second; got {window}"
-                )
+        _validate(checks)
 
         with self._lock:
             state = []
@@ -80,7 +91,72 @@ class InMemoryLimiter:
             return True, 0
 
 
-limiter = InMemoryLimiter()
+# KEYS[i] = counter key, ARGV[2i-1] = limit, ARGV[2i] = ttl in seconds.
+# Pass 1 checks every counter without changing anything; pass 2 increments
+# all of them. Redis runs the script atomically, so replicas cannot
+# interleave between the check and the increment.
+_LUA = """
+for i = 1, #KEYS do
+  local cur = tonumber(redis.call('GET', KEYS[i]) or '0')
+  if cur >= tonumber(ARGV[2 * i - 1]) then
+    return {0, i}
+  end
+end
+for i = 1, #KEYS do
+  redis.call('INCR', KEYS[i])
+  if redis.call('PTTL', KEYS[i]) < 0 then
+    redis.call('EXPIRE', KEYS[i], tonumber(ARGV[2 * i]))
+  end
+end
+return {1, 0}
+"""
+
+
+class RedisLimiter:
+    """Fixed-window limiter with counters shared across gateway replicas.
+
+    Same acquire() contract as InMemoryLimiter. If Redis is unreachable it
+    falls back to the local limiter, so the gateway keeps serving.
+    """
+
+    def __init__(self, url: str, fallback: InMemoryLimiter):
+        self._r = redis.Redis.from_url(
+            url, socket_timeout=0.2, socket_connect_timeout=0.2
+        )
+        self._script = self._r.register_script(_LUA)
+        self._fallback = fallback
+
+    def acquire(self, checks):
+        checks = list(checks)
+        _validate(checks)
+        now = int(time.time())
+
+        keys, args, remaining = [], [], []
+        for key, limit, window in checks:
+            window_start = now - (now % window)
+            seconds_left = window_start + window - now
+            keys.append("rl:" + ":".join(key) + f":{window_start}")
+            args += [limit, seconds_left + 1]
+            remaining.append(seconds_left)
+
+        try:
+            allowed, idx = self._script(keys=keys, args=args)
+        except redis.RedisError as exc:
+            log.warning(
+                "Redis rate limiter unavailable, using local fallback: %s", exc
+            )
+            return self._fallback.acquire(checks)
+
+        if allowed:
+            return True, 0
+        return False, max(1, remaining[idx - 1])
+
+
+_local_limiter = InMemoryLimiter()
+_redis_url = os.getenv("REDIS_URL")
+limiter = (
+    RedisLimiter(_redis_url, _local_limiter) if _redis_url else _local_limiter
+)
 
 
 def bucket_for(policy, identity: dict, public_name: str) -> str:

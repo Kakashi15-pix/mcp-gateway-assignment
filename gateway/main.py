@@ -826,7 +826,7 @@ STATUS_LABELS = {
 def normalize_mcp_url(url: str) -> str:
     normalized = url.strip()
     if normalized.endswith("/mcp"):
-        return normalized + "/"
+        return normalized[:-1]
     return normalized
 
 

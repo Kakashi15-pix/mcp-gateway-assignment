@@ -19,7 +19,7 @@ gateway:
   publicHosts: "localhost"
   llm:
     baseUrl: https://bedrock-runtime.ap-south-1.amazonaws.com/openai/v1
-    model: global.openai.gpt-5.6-luna
+    model: openai.gpt-oss-120b
     existingSecret: platform-llm
     keys:
       apiKey: LLM_API_KEY

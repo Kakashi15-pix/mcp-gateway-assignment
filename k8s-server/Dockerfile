@@ -7,8 +7,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 RUN useradd --create-home --uid 10001 appuser
-COPY requirements-k8s.txt .
-RUN pip install --no-cache-dir --requirement requirements-k8s.txt
+COPY requirements.txt .
+RUN pip install --no-cache-dir --requirement requirements.txt
 COPY k8s-server.py .
 USER appuser
 
